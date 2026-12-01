@@ -1,0 +1,14 @@
+{
+  "name": "Lyric Scroller",
+  "short_name": "Lyrics",
+  "description": "Scrolls song lyrics from Google Drive at a set pace, with setlists.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

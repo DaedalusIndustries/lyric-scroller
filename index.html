@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111111">
+<title>Lyric Scroller</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" defer></script>
+<script src="config.js" defer></script>
+<script src="store.js" defer></script>
+<script src="drive.js" defer></script>
+<script src="player.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <header>
+      <h1>Lyric Scroller</h1>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-tab="songs" class="on">Songs</button>
+        <button role="tab" data-tab="setlists">Setlists</button>
+      </div>
+    </header>
+
+    <section id="tab-songs" class="tabpane">
+      <div id="driveBar">
+        <div id="driveStatus" class="muted">Not connected to Google Drive</div>
+        <div class="actions">
+          <button class="primary" id="connectBtn">Connect Drive folder</button>
+          <button id="refreshBtn" hidden title="Re-read the Drive folder">⟳ Refresh</button>
+          <button id="changeFolderBtn" hidden>Change folder</button>
+        </div>
+      </div>
+      <div class="filters">
+        <select id="bandFilter" title="Show one band/project"><option value="">All bands</option></select>
+        <input id="search" type="search" placeholder="Search songs…">
+      </div>
+      <ul id="songList" class="list"></ul>
+      <div class="sidefoot">
+        <button id="importBtn" title="Import Word (.docx) or .txt files from this device">Import files…</button>
+        <input type="file" id="fileInput" accept=".docx,.txt" multiple hidden>
+      </div>
+    </section>
+
+    <section id="tab-setlists" class="tabpane" hidden>
+      <ul id="setlistList" class="list"></ul>
+      <div class="sidefoot"><button class="primary" id="newSetlistBtn">+ New setlist</button></div>
+    </section>
+  </aside>
+
+  <main id="main">
+    <div id="welcome" class="center muted">
+      <p><strong>Connect a Google Drive folder</strong> to build your song menu,<br>
+      or import Word / text files from this device.</p>
+    </div>
+
+    <!-- Song view -->
+    <div id="songView" hidden>
+      <div class="row">
+        <h2 id="songTitle"></h2>
+        <span id="songSource" class="muted"></span>
+      </div>
+      <div class="row settings">
+        <label>Pace
+          <select id="paceMode">
+            <option value="time">Scroll time</option>
+            <option value="speed">Speed number</option>
+          </select>
+        </label>
+        <label id="durationWrap">Scroll time (m:ss) <input id="duration" placeholder="3:30" inputmode="numeric"></label>
+        <label id="speedWrap" hidden>Speed (1–10) <input id="speed" type="number" min="1" max="10" step="0.5"></label>
+        <label>Countdown (sec) <input id="leadIn" type="number" min="0" max="30"></label>
+        <label>Text, landscape <input id="fontLandscape" type="number" min="20" max="200" step="2"></label>
+        <label>Text, portrait <input id="fontPortrait" type="number" min="16" max="200" step="2"></label>
+      </div>
+      <div class="row">
+        <button class="primary big" id="playBtn">▶ Play</button>
+        <select id="addToSetlist"><option value="">Add to setlist…</option></select>
+        <span class="grow"></span>
+        <button class="danger" id="deleteSongBtn">Remove</button>
+      </div>
+      <textarea id="lyrics" spellcheck="false"></textarea>
+      <p class="muted small" id="lyricsNote"></p>
+    </div>
+
+    <!-- Setlist view -->
+    <div id="setlistView" hidden>
+      <div class="row">
+        <input id="setlistName" class="title-input">
+        <label class="inline muted small">Band <select id="setlistBand"></select></label>
+        <button class="primary big" id="playSetlistBtn">▶ Play setlist</button>
+        <span class="grow"></span>
+        <button class="danger" id="deleteSetlistBtn">Delete setlist</button>
+      </div>
+      <ol id="setlistSongs" class="list numbered"></ol>
+      <div class="row">
+        <select id="setlistAdd"><option value="">+ Add a song…</option></select>
+      </div>
+    </div>
+
+    <p id="keys" class="muted small">While playing: <b>Space</b> or tap: pause · <b>↑/↓</b> faster/slower ·
+      <b>←/→</b> jump back/forward · <b>+/−</b> text size · <b>R</b> restart ·
+      <b>PgDn/N</b> next song · <b>PgUp/P</b> previous · <b>Esc</b> exit</p>
+  </main>
+</div>
+
+<div id="player" aria-hidden="true">
+  <div id="scroller"><div id="words"></div></div>
+  <div id="guide"></div>
+  <div id="countdown"></div>
+  <div id="endCard" hidden></div>
+  <div id="topBar">
+    <span id="nowTitle"></span>
+    <span id="setPos" class="muted"></span>
+    <span class="grow"></span>
+    <span id="wakeIcon" title="Screen will stay on" hidden>☀</span>
+  </div>
+  <div id="hud">
+    <button id="pExit" title="Exit (Esc)">✕</button>
+    <button id="pPrev" title="Previous song (PgUp)">⏮</button>
+    <button id="pRestart" title="Restart (R)">⟲</button>
+    <button id="pToggle" title="Play/pause (Space)">⏸</button>
+    <button id="pNext" title="Next song (PgDn)">⏭</button>
+    <button id="pSlower" title="Slower (↓)">−</button>
+    <span id="speedLabel">100%</span>
+    <button id="pFaster" title="Faster (↑)">+</button>
+    <div id="progress"><div></div></div>
+    <span id="timeLabel">0:00</span>
+    <button id="pFull" title="Full screen">⛶</button>
+  </div>
+</div>
+
+<div id="toast" hidden></div>
+</body>
+</html>

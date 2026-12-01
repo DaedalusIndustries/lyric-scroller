@@ -2,8 +2,9 @@
 // Both values are safe to publish: they only work from the web addresses you allow
 // in Google Cloud, and the app only asks for read-only access to Drive.
 window.CONFIG = {
-  GOOGLE_CLIENT_ID: '',   // looks like 1234567890-abc123.apps.googleusercontent.com
-  GOOGLE_API_KEY: '',     // looks like AIzaSy...
-  // Optional: your Google Cloud project number (makes the folder picker work more reliably)
-  GOOGLE_APP_ID: '',
+  GOOGLE_CLIENT_ID: '934720743147-22g19dgo5lis6boc112khd86cd77kj8j.apps.googleusercontent.com',
+  // Restricted to the Google Picker API, and only from daedalusindustries.github.io and localhost:8765
+  GOOGLE_API_KEY: 'AIzaSyBCFv-n7igaW757M6lDoMVv7yvxfP0vBOk',
+  // Google Cloud project number (makes the folder picker work more reliably)
+  GOOGLE_APP_ID: '934720743147',
 };

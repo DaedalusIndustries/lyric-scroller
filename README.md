@@ -1,5 +1,15 @@
 # Lyric Scroller
 
+## Release the website and Chrome extension together
+
+Run `powershell -ExecutionPolicy Bypass -File build-release.ps1` to create both ZIP files in `release/`. To enable Drive in the extension, add `-GoogleClientId YOUR_CHROME_EXTENSION_OAUTH_CLIENT_ID` to that command. Register the Chrome client for the stable Web Store extension ID. The website uses its own web client and needs its HTTPS origin authorised in Google Cloud. Public use of the current Drive permission requires Google verification unless an exception applies.
+
+Unzip the web package into a directory on your HTTPS website. On iPhone, open it in Safari and use Share → Add to Home Screen. Open from that icon, import your songs and check offline playback before a gig. The Chrome ZIP is the package to submit for Web Store review. Select deferred publishing so you can publish the approved extension alongside the website. Bump the cache version in sw.js on subsequent website releases.
+
+For paid access configure [Gumroad activation](GUMROAD.md) before building both packages. Blank licence settings give a free build. Test a real activation, then close and reopen both editions offline. Each installation keeps its own setlists, scrolling settings and downloaded lyrics.
+
+During playback, drag **Speed** to change pace, touch **Start** to repeat the song from its countdown, or touch **Next section** to jump to the next blank-line-separated verse or chorus. The next-song button advances the setlist.
+
 Scrolls song lyrics full screen at a set pace, for performing. It reads lyrics from a Google Drive folder (Google Docs and Word files), groups songs by band/project, and has setlists. It runs in Chrome and installs on a Chromebook as an app.
 
 ## How your Drive folder should look

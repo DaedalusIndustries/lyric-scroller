@@ -1,32 +1,23 @@
-// Offline support. App files: use the network when online (so updates show up),
-// fall back to the saved copy when offline. Google sign-in and Drive calls are never cached.
-const CACHE = 'lyric-scroller-v1';
-const APP_FILES = ['./', 'index.html', 'style.css', 'config.js', 'store.js', 'drive.js', 'player.js', 'app.js',
-  'manifest.webmanifest', 'icon.svg',
-  'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js'];
-
-self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(APP_FILES)).then(() => self.skipWaiting()));
+// Install each release as a complete set so the stage player starts immediately offline.
+const prefix = 'lyric-scroller:' + self.registration.scope + ':';
+const CACHE = prefix + 'v3';
+const assets = ['index.html', 'style.css', 'word-reader.js', 'config.js', 'store.js',
+  'drive.js', 'player.js', 'license.js', 'app.js', 'manifest.webmanifest', 'icon.svg',
+  'icon-192.png', 'icon-512.png'];
+const urls = new Set(assets.map(path => new URL(path, self.registration.scope).href));
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(assets.map(path => new Request(path, {cache:'reload'})))));
 });
-self.addEventListener('activate', e => {
-  e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
-    .then(() => self.clients.claim()));
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith(prefix) && key !== CACHE)
+    .map(key => caches.delete(key)))).then(() => self.clients.claim()));
 });
-self.addEventListener('fetch', e => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== 'GET') return;
-  const ownFile = url.origin === location.origin;
-  const mammoth = url.hostname === 'cdnjs.cloudflare.com';
-  if (!ownFile && !mammoth) return;   // Google APIs etc. go straight to the network
-  if (mammoth) {   // never changes: saved copy first
-    e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
-    return;
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  url.search = '';
+  const root = self.registration.scope;
+  const target = url.href === root ? new URL('index.html', root).href : url.href;
+  if (event.request.method === 'GET' && urls.has(target)) {
+    event.respondWith(caches.open(CACHE).then(cache => cache.match(target)).then(hit => hit || fetch(event.request)));
   }
-  e.respondWith(
-    fetch(e.request).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copy));
-      return res;
-    }).catch(() => caches.match(e.request, { ignoreSearch: true }))
-  );
 });

@@ -25,7 +25,20 @@
   }
 
   // ---------- Google Drive ----------
+  let shellReady = location.protocol === 'chrome-extension:';
+  function renderReadiness() {
+    const count = songs().length;
+    const connection = navigator.onLine ? '' : 'Offline · ';
+    const saved = Store.isSaved() && count > 0;
+    $('offlineStatus').textContent = connection + (shellReady && saved
+      ? count + (count === 1 ? ' song ready offline' : ' songs ready offline')
+      : count && !Store.isSaved() ? 'Library changes could not be saved'
+      : !shellReady ? 'Offline playback not confirmed' : 'Import songs for offline playback');
+  }
+  window.addEventListener('online', renderReadiness);
+  window.addEventListener('offline', renderReadiness);
   function renderDrive() {
+    renderReadiness();
     const f = D.folder;
     $('driveStatus').textContent = f
       ? `Drive folder: ${f.name}` + (D.lastSync ? ` · updated ${new Date(D.lastSync).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })}` : '')
@@ -38,35 +51,36 @@
     try {
       const folder = await Drive.pickFolder();
       if (!folder) return;
-      D.folder = folder; Store.save(); renderDrive();
-      await sync();
+      await sync(folder);
     } catch (e) { toast(e.message, 6000); }
   }
 
   let syncing = false;
-  async function sync() {
-    if (!D.folder || syncing) return;
+  async function sync(folder = D.folder) {
+    if (!folder || syncing) return;
     if (!Drive.configured()) return toast('Google access isn\'t set up yet (see README).');
     syncing = true; $('refreshBtn').disabled = true;
     try {
-      const files = await Drive.listSongFiles(D.folder.id, where => toast('Reading ' + where + '…', 60000));
-      const seen = new Set();
+      const files = await Drive.listSongFiles(folder.id, where => toast('Reading ' + where + '…', 60000));
+      const staged = {};
       let added = 0, updated = 0;
       for (const [i, f] of files.entries()) {
-        const id = 'd_' + f.id; seen.add(id);
+        const id = 'd_' + f.id;
         const band = f.path[0] || '(Top folder)', path = f.path.slice(1);
         const title = f.name.replace(/\.docx$/i, '');
         let s = D.songs[id];
-        if (s && s.modifiedTime === f.modifiedTime) { Object.assign(s, { title, band, path }); continue; }
+        if (s && s.modifiedTime === f.modifiedTime) { staged[id] = { title, band, path }; continue; }
         toast(`Loading ${i + 1} of ${files.length}: ${title}`, 60000);
         const text = await Drive.getText(f);
-        if (s) { Object.assign(s, { title, band, path, text, modifiedTime: f.modifiedTime, mimeType: f.mimeType }); updated++; }
-        else { D.songs[id] = Store.newSong({ title, text, source: 'drive', driveId: f.id, mimeType: f.mimeType, modifiedTime: f.modifiedTime, band, path }); added++; }
+        if (s) { staged[id] = { title, band, path, text, modifiedTime: f.modifiedTime, mimeType: f.mimeType }; updated++; }
+        else { staged[id] = Store.newSong({ title, text, source: 'drive', driveId: f.id, mimeType: f.mimeType, modifiedTime: f.modifiedTime, band, path }); added++; }
       }
       // Songs deleted from Drive (or outside a newly chosen folder) are removed.
       let removed = 0;
-      for (const s of songs()) if (s.source === 'drive' && !seen.has(s.id)) { delete D.songs[s.id]; removed++; }
-      D.lastSync = Date.now(); Store.save();
+      const nextSongs = { ...D.songs };
+      for (const song of songs()) if (song.source === 'drive' && !staged[song.id]) { delete nextSongs[song.id]; removed++; }
+      for (const [id, changes] of Object.entries(staged)) nextSongs[id] = { ...nextSongs[id], ...changes };
+      Store.commit({ ...D, songs: nextSongs, folder, lastSync: Date.now() });
       toast(`${files.length} songs in Drive · ${added} new, ${updated} updated, ${removed} removed`);
     } catch (e) {
       console.error(e); toast(e.message, 7000);
@@ -76,7 +90,7 @@
   }
   $('connectBtn').onclick = chooseFolder;
   $('changeFolderBtn').onclick = chooseFolder;
-  $('refreshBtn').onclick = sync;
+  $('refreshBtn').onclick = () => sync();
 
   // ---------- song menu, grouped by band ----------
   function renderBandFilter() {
@@ -159,7 +173,7 @@
 
   // ---------- import files from this device ----------
   $('importBtn').onclick = () => $('fileInput').click();
-  $('fileInput').onchange = e => { importFiles(e.target.files); e.target.value = ''; };
+  $('fileInput').onchange = e => { importFiles(Array.from(e.target.files)); e.target.value = ''; };
   document.addEventListener('dragover', e => e.preventDefault());
   document.addEventListener('drop', e => { e.preventDefault(); if (!Player.isOpen()) importFiles(e.dataTransfer.files); });
   async function importFiles(fileList) {
@@ -177,6 +191,7 @@
 
   // ---------- setlists ----------
   function createSetlist(band) {
+    if (D.setlists.length && !window.Licence.allowMoreSetlists()) return null;
     const name = prompt('Setlist name:', 'New setlist'); if (!name) return null;
     const l = { id: Store.uid(), name, band: band || D.bandFilter || '', songIds: [] };
     D.setlists.push(l); Store.save(); return l;
@@ -184,6 +199,12 @@
   $('newSetlistBtn').onclick = () => { const l = createSetlist(); if (l) { renderSetlistList(); openSetlist(l.id); } };
 
   function renderSetlistList() {
+    const recent = D.setlists.find(list => list.id === D.lastPlayedSetlist && list.songIds.some(id => D.songs[id]));
+    $('resumeSet').hidden = !recent;
+    if (recent) {
+      $('resumeSet').textContent = 'Play ' + recent.name;
+      $('resumeSet').onclick = () => Player.open(recent.songIds);
+    }
     const ul = $('setlistList'); ul.replaceChildren();
     if (!D.setlists.length) { ul.append(li('empty', 'No setlists yet.')); return; }
     [...D.setlists].sort((a, b) => byText(a.band || '', b.band || '') || byText(a.name, b.name)).forEach(l => {
@@ -235,7 +256,9 @@
   $('setlistAdd').onchange = e => { const id = e.target.value; if (!id) return; curList().songIds.push(id); Store.save(); renderSetlistSongs(); renderSetlistList(); };
   $('setlistName').oninput = e => { curList().name = e.target.value || 'Untitled setlist'; Store.save(); renderSetlistList(); };
   $('setlistBand').onchange = e => { curList().band = e.target.value; Store.save(); renderSetlistSongs(); renderSetlistList(); };
-  $('playSetlistBtn').onclick = () => Player.open(curList().songIds);
+  $('playSetlistBtn').onclick = () => {
+    D.lastPlayedSetlist = curList().id; Store.save(); renderSetlistList(); Player.open(curList().songIds);
+  };
   $('deleteSetlistBtn').onclick = () => {
     const l = curList(); if (!confirm(`Delete setlist "${l.name}"? (The songs stay.)`)) return;
     D.setlists = D.setlists.filter(x => x.id !== l.id); Store.data.setlists = D.setlists;
@@ -248,9 +271,11 @@
     if (view.kind === 'song') openSong(view.id); else if (view.kind === 'setlist') openSetlist(view.id);
   }
   renderAll(); showMain('welcome');
+  const iphone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  $('installHint').hidden = !iphone || !!navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 
   // Install + offline support (needs http(s); skipped when opened as a plain file).
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('sw.js').catch(e => console.warn('Offline support unavailable', e));
+    navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { shellReady = true; renderReadiness(); }).catch(e => console.warn('Offline support unavailable', e));
   }
 })();

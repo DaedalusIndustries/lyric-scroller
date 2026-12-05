@@ -68,6 +68,9 @@ ol.numbered li button { min-height: 34px; padding: 4px 10px; }
 #player { position: fixed; inset: 0; background: #000; display: none; z-index: 10; user-select: none; }
 #player.on { display: block; }
 #scroller { position: absolute; inset: 0; overflow: hidden; }
+#words > div + div { margin-top: 1.45em; }
+.playSpeed { display: inline-flex; align-items: center; gap: .5em; }
+#liveSpeed { width: clamp(80px, 15vw, 180px); min-height: 44px; accent-color: var(--accent); }
 #words { white-space: pre-wrap; text-align: center; line-height: 1.45; font-weight: 600;
   padding-left: 5vw; padding-right: 5vw; color: #fff; overflow-wrap: break-word; }
 #guide { position: absolute; left: 0; right: 0; top: 33%; border-top: 2px dashed rgba(245,180,0,.35); pointer-events: none; }
@@ -80,7 +83,7 @@ ol.numbered li button { min-height: 34px; padding: 4px 10px; }
   padding: 10px 16px; transition: opacity .3s; }
 #topBar { top: 0; background: linear-gradient(rgba(0,0,0,.85), transparent); pointer-events: none; }
 #hud { bottom: 0; background: linear-gradient(transparent, rgba(0,0,0,.9) 40%); flex-wrap: wrap; }
-#player.playing.idle #hud, #player.playing.idle #topBar { opacity: 0; }
+#player.playing.idle #topBar { opacity: 0; }
 #nowTitle { font-weight: 600; }
 #wakeIcon { color: var(--accent); font-size: 20px; }
 #progress { height: 4px; background: #333; border-radius: 2px; overflow: hidden; flex: 1; min-width: 80px; }
@@ -94,4 +97,19 @@ ol.numbered li button { min-height: 34px; padding: 4px 10px; }
   #app { grid-template-columns: 1fr; grid-template-rows: minmax(0, 45%) 1fr; }
   #sidebar { border-right: 0; border-bottom: 1px solid var(--line); }
   #main { padding: 14px; }
+}
+#resumeSet { width: 100%; margin-bottom: 10px; }
+#app { padding-top: env(safe-area-inset-top); }
+#hud { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+#topBar { padding-top: max(10px, env(safe-area-inset-top)); }
+@media (pointer: coarse) {
+  button, input, select, #hud button, ol.numbered li button { min-height: 44px; }
+  #hud button { min-width: 44px; }
+}
+@media (max-width: 760px) {
+  #app { display: flex; flex-direction: column; overflow-y: auto; }
+  #sidebar, #main { flex: none; min-width: 0; }
+  #sidebar .list { max-height: 32vh; flex: auto; }
+  #main { overflow: visible; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  #keys { display: none; }
 }

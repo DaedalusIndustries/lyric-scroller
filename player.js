@@ -48,7 +48,13 @@ const Player = (() => {
     S.index = i; S.song = Store.data.songs[S.queue[i]];
     S.frac = 0; S.elapsed = 0; S.speed = 1; S.ended = false; S.orient = null;
     $('endCard').hidden = true;
-    words.textContent = S.song.text || '(no lyrics)';
+    const sections = (S.song.text || '(no lyrics)').trim().split(/\n[ \t]*\n(?:[ \t]*\n)*/);
+    words.replaceChildren();
+    for (const text of sections) {
+      const section = document.createElement('div');
+      section.textContent = text;
+      words.append(section);
+    }
     $('nowTitle').textContent = S.song.title;
     $('setPos').textContent = S.queue.length > 1 ? `${i + 1} of ${S.queue.length}` : '';
     $('pPrev').disabled = i === 0; $('pNext').disabled = i >= S.queue.length - 1;
@@ -122,6 +128,15 @@ const Player = (() => {
   }
   // Place in the song is kept as a fraction (0–1), so it survives rotation and text-size changes.
   function show() { scroller.scrollTop = S.frac * maxScroll(); updateHud(); }
+  function nextSectionPosition() {
+    const offset = scroller.scrollTop;
+    const guide = words.firstElementChild.getBoundingClientRect().top + offset;
+    for (const section of words.children) {
+      const position = section.getBoundingClientRect().top + offset - guide;
+      if (position > offset + 2) return position;
+    }
+    return null;
+  }
   function setFont(delta) {
     const k = fontKey();
     S.song[k] = Math.min(200, Math.max(16, S.song[k] + delta)); Store.save();
@@ -134,6 +149,7 @@ const Player = (() => {
     const frac = S.frac;
     $('progress').firstElementChild.style.width = (frac * 100) + '%';
     $('speedLabel').textContent = Math.round(S.speed * 100) + '%';
+    $('liveSpeed').value = Math.round(S.speed * 100);
     $('timeLabel').textContent = S.song.pace.mode === 'time'
       ? fmt(frac * S.song.pace.duration) + ' / ' + fmt(S.song.pace.duration)
       : fmt(S.elapsed);
@@ -171,9 +187,20 @@ const Player = (() => {
   $('pToggle').onclick = toggle;
   $('pNext').onclick = next;
   $('pPrev').onclick = prev;
-  $('pFaster').onclick = () => setSpeed(S.speed + 0.05);
-  $('pSlower').onclick = () => setSpeed(S.speed - 0.05);
-  $('pFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen()).catch(() => {});
+  $('liveSpeed').oninput = e => { setSpeed(Number(e.target.value) / 100); bumpIdle(); };
+  $('pSection').onclick = () => {
+    const destination = nextSectionPosition();
+    if (destination === null) return toast('Last section');
+    nudge(destination - scroller.scrollTop);
+  };
+  // Some iPhones use the Home Screen app window for full-screen playback.
+  $('pFull').hidden = !document.fullscreenEnabled;
+  $('pFull').onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await el.requestFullscreen();
+    } catch { toast('Full screen is unavailable in this window.'); }
+  };
   scroller.addEventListener('click', toggle);
   el.addEventListener('pointermove', bumpIdle);
   el.addEventListener('wheel', e => { e.preventDefault(); nudge(e.deltaY); }, { passive: false });
@@ -184,6 +211,7 @@ const Player = (() => {
 
   document.addEventListener('keydown', e => {
     if (!isOpen()) return;
+    if (e.target === $('liveSpeed') && e.key.startsWith('Arrow')) return;
     const k = e.key, h = scroller.clientHeight;
     if (k === ' ' || k === 'Enter') toggle();
     else if (k === 'ArrowUp') setSpeed(S.speed + 0.05);

@@ -105,10 +105,3 @@ const Drive = (() => {
 
   return { configured, getToken, pickFolder, listSongFiles, getText, GDOC, DOCX };
 })();
-
-// Word (.docx) to plain text: one paragraph per lyric line, blank paragraphs kept as verse breaks.
-async function docxToText(arrayBuffer) {
-  if (!window.mammoth) throw new Error('The Word reader did not load. Check the internet connection.');
-  const { value } = await mammoth.extractRawText({ arrayBuffer });
-  return value.replace(/\r/g, '').replace(/\n\n/g, '\n').trim();
-}

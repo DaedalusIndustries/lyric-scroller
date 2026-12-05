@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#111111">
 <title>Lyric Scroller</title>
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js" defer></script>
+<script src="word-reader.js" defer></script>
 <script src="config.js" defer></script>
 <script src="store.js" defer></script>
 <script src="drive.js" defer></script>
 <script src="player.js" defer></script>
+<script src="license.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -20,6 +22,8 @@
   <aside id="sidebar">
     <header>
       <h1>Lyric Scroller</h1>
+      <button id="tierButton">Free · View Premium</button>
+      <button id="resumeSet" class="primary big" hidden></button>
       <div class="tabs" role="tablist">
         <button role="tab" data-tab="songs" class="on">Songs</button>
         <button role="tab" data-tab="setlists">Setlists</button>
@@ -28,10 +32,11 @@
 
     <section id="tab-songs" class="tabpane">
       <div id="driveBar">
+        <div id="offlineStatus" role="status"></div>
         <div id="driveStatus" class="muted">Not connected to Google Drive</div>
         <div class="actions">
           <button class="primary" id="connectBtn">Connect Drive folder</button>
-          <button id="refreshBtn" hidden title="Re-read the Drive folder">⟳ Refresh</button>
+          <button id="refreshBtn" hidden title="Re-read the Drive folder">Sync lyrics</button>
           <button id="changeFolderBtn" hidden>Change folder</button>
         </div>
       </div>
@@ -53,6 +58,7 @@
   </aside>
 
   <main id="main">
+    <p id="installHint" class="muted small" hidden>On iPhone, open this page in Safari, tap Share and choose Add to Home Screen.</p>
     <div id="welcome" class="center muted">
       <p><strong>Connect a Google Drive folder</strong> to build your song menu,<br>
       or import Word / text files from this device.</p>
@@ -122,18 +128,18 @@
   <div id="hud">
     <button id="pExit" title="Exit (Esc)">✕</button>
     <button id="pPrev" title="Previous song (PgUp)">⏮</button>
-    <button id="pRestart" title="Restart (R)">⟲</button>
+    <button id="pRestart" title="Restart song (R)">↺ Start</button>
+    <button id="pSection" title="Jump to next verse or section">Next section</button>
     <button id="pToggle" title="Play/pause (Space)">⏸</button>
     <button id="pNext" title="Next song (PgDn)">⏭</button>
-    <button id="pSlower" title="Slower (↓)">−</button>
+    <label class="playSpeed">Speed <input id="liveSpeed" type="range" min="25" max="300" step="5" value="100"></label>
     <span id="speedLabel">100%</span>
-    <button id="pFaster" title="Faster (↑)">+</button>
     <div id="progress"><div></div></div>
     <span id="timeLabel">0:00</span>
     <button id="pFull" title="Full screen">⛶</button>
   </div>
 </div>
 
-<div id="toast" hidden></div>
+<div id="toast" role="status" hidden></div>
 </body>
 </html>

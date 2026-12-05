@@ -21,9 +21,16 @@ const Store = (() => {
     }
   } catch { }
 
+  let saved = true;
+  function commit(next) {
+    localStorage.setItem(KEY, JSON.stringify(next));
+    Object.assign(data, next);
+    saved = true;
+  }
+
   function save() {
-    try { localStorage.setItem(KEY, JSON.stringify(data)); }
-    catch (e) { console.warn('Could not save', e); toast('Could not save. Browser storage may be full or blocked.'); }
+    try { localStorage.setItem(KEY, JSON.stringify(data)); saved = true; }
+    catch (e) { saved = false; console.warn('Could not save', e); toast('Could not save. Browser storage may be full or blocked.'); }
   }
 
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -40,7 +47,7 @@ const Store = (() => {
     };
   }
 
-  return { data, save, uid, newSong };
+  return { data, save, commit, isSaved: () => saved, uid, newSong };
 })();
 
 function toast(msg, ms = 3500) {

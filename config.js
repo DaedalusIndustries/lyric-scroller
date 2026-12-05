@@ -8,3 +8,6 @@ window.CONFIG = {
   // Google Cloud project number (makes the folder picker work more reliably)
   GOOGLE_APP_ID: '934720743147',
 };
+
+// Set all three values to enable a paid build.
+Object.assign(window.CONFIG, { PURCHASE_URL: '', LICENSE_ENDPOINT: '', LICENSE_PUBLIC_KEY: null });
